@@ -1,0 +1,120 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M.D Bina Yönetimi</title><link rel="icon" href="logo.ico">
+<style>
+:root{--k:#c4161c;--kk:#7d0d12;--s:#141214;--z:#f1f0f0}
+*{box-sizing:border-box}body{margin:0;font:14px "Segoe UI",sans-serif;background:var(--z);color:#222}
+header{background:linear-gradient(90deg,var(--k),var(--kk));color:#fff;display:flex;align-items:center;height:60px;padding-right:20px;gap:16px}
+.marka{background:#fff;width:220px;height:60px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--s);font-weight:700}
+.marka img{height:46px}header span{margin-left:auto}
+.govde{display:flex;min-height:calc(100vh - 60px)}nav{width:220px;background:var(--s);flex:none}
+nav button{display:block;width:100%;background:none;color:#ddd;border:0;border-left:4px solid transparent;text-align:left;padding:14px 18px}
+nav button.secili{border-color:var(--k);background:#2a2427;color:#fff}
+main{flex:1;padding:20px;min-width:0}h2{margin-top:0;font-weight:500}
+.kartlar{display:flex;gap:16px;flex-wrap:wrap}.kart{flex:1;min-width:180px;color:#fff;padding:18px;background:var(--k)}
+.kart:nth-child(2){background:var(--s)}.kart:nth-child(3){background:var(--kk)}.kart b{display:block;font-size:28px}
+.kutu{background:#fff;border-top:3px solid var(--k);padding:16px;margin-top:16px;overflow-x:auto}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left}
+button,input,select{font:inherit;padding:7px 10px}button{cursor:pointer;background:var(--k);color:#fff;border:0;margin:2px}
+button.ikincil{background:var(--s)}label{display:inline-block;margin:0 10px 10px 0}label input,label select{display:block;border:1px solid #bbb}
+.grafik{display:flex;gap:8px;height:200px;align-items:flex-end}.ay{flex:1;display:flex;gap:2px;align-items:flex-end;height:100%;position:relative;margin-bottom:20px}
+.ay i{flex:1;background:var(--k)}.ay i+i{background:var(--s)}.ay small{position:absolute;bottom:-20px}
+#giris{max-width:320px;margin:10vh auto;background:#fff;padding:28px;border-top:5px solid var(--k);text-align:center}
+#giris img{width:160px}#giris input,#giris button{width:100%;margin-top:10px}
+[hidden]{display:none!important}@media(max-width:700px){.govde{display:block}nav{width:auto;display:flex;overflow-x:auto}.marka{width:150px}}
+</style></head><body>
+<form id="giris" hidden><img src="logo_256.png" alt="M.D"><h2>Bina Yönetimi</h2>
+<input id="ad" placeholder="Kullanıcı adı" required><input id="parola" type="password" placeholder="Parola" required><button>Giriş yap</button></form>
+<div id="uygulama" hidden><header><div class="marka"><img src="logo_256.png" alt="">Bina Yönetimi</div><span id="kim"></span><button class="ikincil" id="cikis">Çıkış</button></header>
+<div class="govde"><nav></nav><main></main></div></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const tl=n=>Number(n).toLocaleString('tr-TR',{style:'currency',currency:'TRY'});
+async function api(yol,method='GET',veri){
+ const r=await fetch('/api/'+yol,{method,headers:veri&&!(veri instanceof FormData)?{'Content-Type':'application/json'}:{},body:veri instanceof FormData?veri:veri&&JSON.stringify(veri)});
+ if(!r.ok){if(r.status==401&&yol!='giris')goster(false);const m=await r.text();alert(r.status==401?'Giriş bilgileri hatalı veya oturum kapalı.':m||'İşlem yapılamadı. Alanları kontrol edin.');throw 0}
+ const t=await r.text();return t?JSON.parse(t):null}
+const PANEL={
+ daireler:['Daireler',[['blok','Blok'],['no','Daire no'],['sakin','Sakin'],['telefon','Telefon'],['eposta','E-posta']]],
+ kullanicilar:['Kullanıcılar',[['kullaniciAdi','Kullanıcı adı'],['parola','Parola','password'],['rol','Rol',['Sakin','Yonetici']],['daireId','Daire','daire']]],
+ hareketler:['Gelir ve gider',[['tarih','Tarih','date'],['tur','Tür',['Gelir','Gider']],['aciklama','Açıklama'],['faturaNo','Fatura no'],['tutar','Tutar','number']]],
+ borclar:['Borçlar',[['daireId','Daire','daire'],['donem','Dönem','month'],['tutar','Tutar','number'],['odendi','Ödendi','evet']]],
+ duyurular:['Duyurular',[['tarih','Tarih','date'],['baslik','Başlık'],['metin','Metin']]]};
+const zaman=v=>v?new Date(v).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'}):'-';
+const donem=v=>new Date(v+'-01T00:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+function makbuz(x){const w=window.open('');w.document.write(`<meta charset="utf-8"><title>Makbuz</title><body style="font:16px sans-serif;padding:40px"><h2>Aidat ödeme makbuzu</h2><p>Makbuz no: M-${String(x.id).padStart(6,'0')}</p><p>Hesap: ${esc($('#kim').textContent)}</p><p>Dönem: ${donem(x.donem)}</p><p>Tutar: ${tl(x.tutar)}</p><p>Ödeme zamanı: ${zaman(x.odemeTarihi)}</p><p>Yöntem: ${esc(x.odemeYontemi||'-')}</p>`);w.document.close();w.print()}
+let rol,daireler=[];
+function goster(acik){$('#giris').hidden=acik;$('#uygulama').hidden=!acik}
+async function basla(){
+ const r=await fetch('/api/ben');if(!r.ok)return goster(false);
+ const b=await r.json();rol=b.rol;goster(true);$('#kim').textContent=b.ad;
+ const menu=rol=='Yonetici'?[['ana','Anasayfa'],...Object.entries(PANEL).map(([k,v])=>[k,v[0]])]:[['borcum','Borcum'],['duyuru','Duyurular'],['parola','Parola değiştir']];
+ $('nav').innerHTML=menu.map(([k,a])=>`<button data-s="${k}">${a}</button>`).join('');
+ document.querySelectorAll('nav button').forEach(d=>d.onclick=()=>ac(d.dataset.s));ac(menu[0][0])}
+async function ac(s){
+ document.querySelectorAll('nav button').forEach(d=>d.classList.toggle('secili',d.dataset.s==s));
+ const m=$('main');
+ if(s=='borcum'){const l=await api('borcum');
+  const acik=l.filter(x=>!x.odendi).sort((p,q)=>p.donem.localeCompare(q.donem)),odenen=l.filter(x=>x.odendi).sort((p,q)=>String(q.odemeTarihi??'').localeCompare(String(p.odemeTarihi??'')));
+  const top=d=>d.reduce((n,x)=>n+x.tutar,0);
+  m.innerHTML=`<h2>Borcum</h2><div class="kartlar"><div class="kart">${acik.length?'Ödenmemiş borcunuz':'Borcunuz bulunmuyor'}<b>${tl(top(acik))}</b></div><div class="kart">Toplam ödediğiniz<b>${tl(top(odenen))}</b></div><div class="kart">Son ödeme<b>${zaman(odenen[0]?.odemeTarihi)}</b></div></div>
+  <div class="kutu"><h3>Bekleyen borçlar</h3><table><tr><th>Dönem</th><th>Tutar</th></tr>${acik.map(x=>`<tr><td>${donem(x.donem)}</td><td>${tl(x.tutar)}</td></tr>`).join('')||'<tr><td colspan="2">Bekleyen borcunuz yok.</td></tr>'}</table></div>
+  <div class="kutu"><h3>Ödeme geçmişi</h3><table><tr><th>Dönem</th><th>Tutar</th><th>Ödeme tarihi ve saati</th><th>Yöntem</th><th>Makbuz</th></tr>${odenen.map(x=>`<tr><td>${donem(x.donem)}</td><td>${tl(x.tutar)}</td><td>${zaman(x.odemeTarihi)}</td><td>${esc(x.odemeYontemi||'-')}</td><td><button data-m="${x.id}">Yazdır</button></td></tr>`).join('')||'<tr><td colspan="5">Henüz ödeme kaydı yok.</td></tr>'}</table></div>`;
+  m.querySelectorAll('[data-m]').forEach(d=>d.onclick=()=>makbuz(odenen.find(x=>x.id==d.dataset.m)));return}
+ if(s=='parola'){m.innerHTML=`<h2>Parola değiştir</h2><form class="kutu"><label>Mevcut parola<input name="eski" type="password" required></label><label>Yeni parola<input name="yeni" type="password" minlength="6" required></label><button>Parolayı değiştir</button></form>`;
+  m.querySelector('form').onsubmit=async e=>{e.preventDefault();await api('parola','POST',Object.fromEntries(new FormData(e.target)));e.target.reset();alert('Parolanız değiştirildi.')};return}
+ if(s=='duyuru'){const l=await api('duyurular');m.innerHTML='<h2>Duyurular</h2>'+(l.map(x=>`<div class="kutu"><h3>${esc(x.baslik)}</h3><small>${x.tarih.slice(0,10)}</small><p>${esc(x.metin)}</p></div>`).join('')||'<p>Henüz duyuru yok.</p>');return}
+ if(s=='ana')return ana();
+ panel(s)}
+async function ana(){
+ const [h,b,d]=await Promise.all(['hareketler','borclar','daireler'].map(x=>api('yonetim/'+x)));
+ const top=(l)=>l.reduce((n,x)=>n+x.tutar,0),gelir=h.filter(x=>x.tur=='Gelir'),gider=h.filter(x=>x.tur=='Gider'),yil=new Date().getFullYear();
+ const ay=[...Array(12)].map((_,i)=>[gelir,gider].map(l=>top(l.filter(x=>+x.tarih.slice(0,4)==yil&&+x.tarih.slice(5,7)==i+1)))),en=Math.max(1,...ay.flat());
+ const borclu=new Set(b.filter(x=>!x.odendi).map(x=>x.daireId)),odeyen=new Set(b.filter(x=>!borclu.has(x.daireId)).map(x=>x.daireId));
+ $('main').innerHTML=`<h2>Anasayfa</h2><div class="kartlar"><div class="kart">Kasa bakiyesi<b>${tl(top(gelir)-top(gider))}</b></div><div class="kart">Ödenmemiş borç<b>${tl(top(b.filter(x=>!x.odendi)))}</b></div><div class="kart">Daire sayısı<b>${d.length}</b></div><div class="kart">Borcunu ödeyen daire<b>${odeyen.size}</b></div><div class="kart">Ödemeyen daire<b>${borclu.size}</b></div></div>
+ <div class="kutu"><h3>${yil} aylık tutarlar (kırmızı gelir, siyah gider)</h3><div class="grafik">${ay.map((a,i)=>`<div class="ay">${a.map(v=>`<i style="height:${v/en*100}%" title="${tl(v)}"></i>`).join('')}<small>${i+1}</small></div>`).join('')}</div></div>`}
+async function panel(s){
+ const [baslik,alanlar]=PANEL[s];
+ const [liste,dl]=await Promise.all([api('yonetim/'+s),api('yonetim/daireler')]);daireler=dl;
+ const dAd=id=>{const d=daireler.find(x=>x.id==id);return d?`${d.blok??''} ${d.no??''} ${d.sakin??''}`:''};
+ const alan=([k,a,t])=>{
+  if(t=='daire'||t=='evet'||Array.isArray(t)){const o=t=='daire'?[['','Seçin'],...daireler.map(d=>[d.id,dAd(d.id)])]:t=='evet'?[['false','Hayır'],['true','Evet']]:t.map(x=>[x,x]);
+   return `<label>${a}<select name="${k}">${o.map(([v,y])=>`<option value="${v}">${esc(y)}</option>`).join('')}</select></label>`}
+  return `<label>${a}<input name="${k}" type="${t||'text'}" ${t=='number'?'step="0.01" min="0" required':t=='date'||t=='month'?'required':''}></label>`};
+ const sutun=alanlar.filter(a=>a[0]!='parola');
+ const yaz=(x,[k,,t])=>t=='daire'?dAd(x[k]):t=='date'?x[k].slice(0,10):t=='number'?tl(x[k]):t=='evet'?(x[k]?'Evet':'Hayır'):x[k];
+ $('main').innerHTML=`<h2>${baslik}</h2><form class="kutu">${alanlar.map(alan).join('')}<br><button>Kaydet</button><button type="reset" class="ikincil">Temizle</button></form>
+ <div class="kutu"><a href="/api/yonetim/${s}/excel"><button class="ikincil">Excel'e aktar</button></a><table><tr>${sutun.map(a=>`<th>${a[1]}</th>`).join('')}${s=='borclar'?'<th>Ödeme zamanı</th><th>Yöntem</th>':''}<th>İşlem</th></tr>
+ ${liste.map(x=>`<tr data-id="${x.id}">${sutun.map(a=>`<td>${esc(yaz(x,a))}</td>`).join('')}${s=='borclar'?`<td>${zaman(x.odemeTarihi)}</td><td>${esc(x.odemeYontemi||'-')}</td>`:''}<td>${s=='borclar'&&!x.odendi?'<select><option>Nakit</option><option>Havale/EFT</option><option>Kredi kartı</option></select><button data-i="tahsil">Tahsil et</button>':''}<button data-i="duzen">Güncelle</button><button data-i="sil" class="ikincil">Sil</button>${s=='hareketler'?`<button data-i="yukle">PDF ekle</button>${x.dosya?`<a href="/api/yonetim/hareketler/${x.id}/pdf" target="_blank">PDF aç</a>`:''}`:''}</td></tr>`).join('')}</table></div>`;
+ const f=$('main form');let id=0;
+ if(s=='borclar'){
+  f.insertAdjacentHTML('beforebegin',`<form class="kutu" id="toplu"><h3>Tüm dairelere aidat yaz</h3><label>Dönem<input name="donem" type="month" required></label><label>Tutar<input name="tutar" type="number" step="0.01" min="0.01" required></label><br><label><input name="yayinla" type="checkbox" style="display:inline" checked> Gider dökümünü duyuru olarak yayınla</label><br><button>Aidatları yaz</button></form>`);
+  const kutu=$('#toplu');
+  kutu.querySelector('h3').insertAdjacentHTML('afterend',`<div id="kalemler"></div><button type="button" class="ikincil" id="kalemEkle">Kalem ekle</button><button type="button" class="ikincil" id="giderGetir">Dönemin giderlerini getir</button><p id="ozet"></p>`);
+  const kalemler=()=>[...document.querySelectorAll('#kalemler div')].map(d=>({ad:d.children[0].value,tutar:+d.children[1].value})).filter(k=>k.tutar>0);
+  const hesapla=()=>{const top=kalemler().reduce((n,k)=>n+k.tutar,0),adet=daireler.length;
+   const pay=adet?Math.ceil(Math.round(top*100)/adet)/100:0;
+   $('#ozet').textContent=`Toplam ${tl(top)}, ${adet} daireye bölününce daire başı ${tl(pay)}`;kutu.tutar.value=pay||''};
+  const ekle=(ad='',tutar='')=>{$('#kalemler').insertAdjacentHTML('beforeend',`<div><input placeholder="Gider adı" value="${esc(ad)}"><input type="number" step="0.01" min="0" placeholder="Tutar" value="${tutar}"><button type="button">Kaldır</button></div>`);
+   const d=$('#kalemler').lastElementChild;d.oninput=hesapla;d.lastElementChild.onclick=()=>{d.remove();hesapla()}};
+  $('#kalemEkle').onclick=()=>ekle();ekle();
+  $('#giderGetir').onclick=async()=>{const ay=kutu.donem.value;if(!ay)return alert('Önce dönemi seçin.');
+   const g=(await api('yonetim/hareketler')).filter(x=>x.tur=='Gider'&&x.tarih.startsWith(ay));if(!g.length)return alert('Bu döneme ait gider kaydı yok.');
+   $('#kalemler').innerHTML='';g.forEach(x=>ekle(x.aciklama,x.tutar));hesapla()};
+  $('#toplu').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));v.tutar=+v.tutar;const dokum=kalemler(),yayinla=e.target.yayinla.checked;
+   if(!confirm(`${v.donem} dönemi için daire başı ${tl(v.tutar)} borç yazılsın mı?`))return;
+   const r=await api('yonetim/borclar/toplu','POST',v);if(yayinla&&dokum.length&&r.eklenen)await api('yonetim/duyurular','POST',{tarih:new Date().toLocaleDateString('sv-SE'),baslik:donem(v.donem)+' aidat dökümü',metin:dokum.map(k=>`${k.ad||'Gider'}: ${tl(k.tutar)}`).join('; ')+`. Daire başı aidat: ${tl(v.tutar)}`});alert(r.eklenen+' daireye borç yazıldı.');panel(s)}}
+ f.onreset=()=>id=0;
+ f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f));
+  for(const [k,,t] of alanlar){if(t=='number')v[k]=+v[k];if(t=='daire')v[k]=v[k]?+v[k]:null;if(t=='evet')v[k]=v[k]=='true'}
+  if(s=='borclar')v.daireId??=0;
+  await api(`yonetim/${s}${id?'/'+id:''}`,id?'PUT':'POST',v);panel(s)};
+ $('main table').onclick=async e=>{const i=e.target.dataset.i;if(!i)return;const n=+e.target.closest('tr').dataset.id,x=liste.find(y=>y.id==n);
+  if(i=='tahsil'){const y=e.target.previousElementSibling.value;if(confirm(`${tl(x.tutar)} tahsil edilsin mi? (${y})`)){await api(`yonetim/borclar/${n}/tahsil`,'POST',{yontem:y});panel(s)}}
+  if(i=='duzen'){id=n;for(const [k,,t] of alanlar)f[k].value=t=='date'?x[k].slice(0,10):x[k]??'';f.scrollIntoView()}
+  if(i=='sil'&&confirm('Bu kayıt silinsin mi?')){await api(`yonetim/${s}/${n}`,'DELETE');panel(s)}
+  if(i=='yukle'){const d=document.createElement('input');d.type='file';d.accept='.pdf';d.onchange=async()=>{const fd=new FormData();fd.append('dosya',d.files[0]);await api(`yonetim/hareketler/${n}/pdf`,'POST',fd);panel(s)};d.click()}}}
+$('#giris').onsubmit=async e=>{e.preventDefault();await api('giris','POST',{ad:$('#ad').value,parola:$('#parola').value});$('#parola').value='';basla()};
+$('#cikis').onclick=async()=>{await api('cikis','POST');goster(false)};
+basla();
+</script></body></html>
